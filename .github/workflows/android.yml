@@ -27,23 +27,25 @@ jobs:
       - name: Build web and Android
         run: |
           npm install --no-audit --no-fund
+          node --check www/app.js
           npm run build
           if [ ! -d android ]; then node node_modules/@capacitor/cli/bin/capacitor add android; fi
           node node_modules/@capacitor/cli/bin/capacitor sync android
+          sed -i -E 's/versionCode [0-9]+/versionCode 2/; s/versionName "[^"]+"/versionName "1.1"/' android/app/build.gradle
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
       - name: Verify APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk AcquistoCasa_v1.0.apk
-          test -s AcquistoCasa_v1.0.apk
-          unzip -t AcquistoCasa_v1.0.apk
-          unzip -l AcquistoCasa_v1.0.apk | grep resources.arsc
-          unzip -l AcquistoCasa_v1.0.apk | grep assets/public/app.js
+          cp android/app/build/outputs/apk/debug/app-debug.apk AcquistoCasa_v1.1.apk
+          test -s AcquistoCasa_v1.1.apk
+          unzip -t AcquistoCasa_v1.1.apk
+          unzip -l AcquistoCasa_v1.1.apk | grep resources.arsc
+          unzip -l AcquistoCasa_v1.1.apk | grep assets/public/app.js
           TOOL=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$TOOL" verify --verbose AcquistoCasa_v1.0.apk
+          "$TOOL" verify --verbose AcquistoCasa_v1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: AcquistoCasa_v1.0
-          path: AcquistoCasa_v1.0.apk
+          name: AcquistoCasa_v1.1
+          path: AcquistoCasa_v1.1.apk
           retention-days: 30
