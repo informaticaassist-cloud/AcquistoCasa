@@ -29,7 +29,7 @@ function visitCard(v){return '<article><b>'+esc(v.home.address)+'</b><p>'+esc(v.
 function render(){let m=$('main');let all=db.homes;let visits=all.flatMap(h=>(h.visits||[]).map(v=>({...v,home:h}))).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 if(view==='home'){let next=visits.find(v=>v.status==='Programmata'&&v.date>=localNow());m.innerHTML='<div class="grid">'+[['Immobili',all.length],['Preferiti',all.filter(h=>h.favorite).length],['Da visitare',all.filter(h=>h.status==='Da visitare').length],['Già visitati',all.filter(h=>completed(h)>0).length]].map(([a,b])=>'<section>'+a+'<div class="price">'+b+'</div></section>').join('')+'</div><button class="full" onclick="edit()">＋ Aggiungi immobile</button><h2>Prossima visita</h2>'+(next?visitCard(next):'<section>Nessuna visita futura programmata</section>')+'<h2>Ultimi immobili</h2>'+all.slice(-3).reverse().map(card).join('');return}
 if(view==='visits'){m.innerHTML='<h2>Agenda visite</h2>'+(visits.map(visitCard).join('')||'<section>Nessuna visita registrata</section>');return}
-if(view==='settings'){m.innerHTML='<section><h2>Backup locale</h2><p>Esporta il database con foto e visite. Su Android scegli una destinazione dal menu di condivisione, ad esempio un gestore file o Drive. Il ripristino sostituisce l’archivio corrente.</p><button onclick="backup()">Esporta JSON</button><label>Importa JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label></section>';return}
+if(view==='settings'){m.innerHTML='<section><h2>Backup e ripristino</h2><p>Salva immobili, fotografie, visite e note nella memoria del telefono.</p><button class="full" onclick="backup(\'save\')">Salva backup JSON</button><p class="muted">Scegli Download, Documenti o un’altra cartella.</p><button class="full alt" onclick="backup(\'share\')">Condividi backup JSON</button><label>Importa backup JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><p class="muted">Il ripristino sostituisce l’archivio corrente.</p></section>';return}
 let list=all.filter(h=>(view!=='fav'||h.favorite)&&(!filter||h.status===filter)&&[h.address,h.city,h.agency,h.type].join(' ').toLowerCase().includes(query.toLowerCase()));list.sort((a,b)=>sort==='price'?Number(a.price||Infinity)-Number(b.price||Infinity):Number(b.rating)-Number(a.rating));m.innerHTML='<h2>'+(view==='fav'?'Preferiti':'Immobili')+'</h2><button class="full" onclick="edit()">＋ Nuovo immobile</button><label>Cerca<input id="search" value="'+esc(query)+'" oninput="query=this.value;renderList()"></label><div class="grid"><label>Ordina<select onchange="sort=this.value;renderList()"><option value="rating" '+(sort==='rating'?'selected':'')+'>Gradimento</option><option value="price" '+(sort==='price'?'selected':'')+'>Prezzo crescente</option></select></label><label>Stato<select onchange="filter=this.value;renderList()"><option value="">Tutti</option>'+statuses.map(s=>'<option '+(s===filter?'selected':'')+'>'+s+'</option>').join('')+'</select></label></div><div id="results">'+(list.map(card).join('')||'<section>Nessun immobile</section>')+'</div>'}
 function renderList(){let focused=document.activeElement?.id;render();if(focused==='search'){$('search').focus();$('search').setSelectionRange(query.length,query.length)}}
 function openModal(html){$('modal').innerHTML=html;if(!$('modal').open)$('modal').showModal()}function closeModal(){$('modal').close()}
@@ -39,16 +39,22 @@ function removeHome(i){if(confirm('Eliminare immobile e visite?')){db.homes=db.h
 function visitEdit(i,j){let h=db.homes.find(x=>x.id===i),v=(h.visits||[]).find(x=>x.id===j)||{};openModal('<h2>Visita</h2><form id="visitForm"><label>Data e ora<input required type="datetime-local" name="date" value="'+esc(v.date||localNow())+'"></label><label>Stato<select name="status">'+['Programmata','Effettuata','Annullata'].map(s=>'<option '+(v.status===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Note<textarea name="notes">'+esc(v.notes)+'</textarea></label><div class="row"><button>Salva</button><button type="button" class="alt" onclick="detail('+esc(JSON.stringify(i))+')">Annulla</button>'+(j?'<button type="button" class="danger" onclick="deleteVisit('+esc(JSON.stringify(i))+','+esc(JSON.stringify(j))+')">Elimina</button>':'')+'</div></form>');$('visitForm').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));h.visits ||= [];if(j)Object.assign(v,data);else h.visits.push({...data,id:uid()});save();render();detail(i)}}
 function deleteVisit(i,j){if(confirm('Eliminare visita?')){let h=db.homes.find(x=>x.id===i);h.visits=h.visits.filter(v=>v.id!==j);save();render();detail(i)}}
 let backupBusy=false;
-async function backup(){
+async function backup(mode='save'){
  if(backupBusy)return;backupBusy=true;
  try{
  await pending;
  const data=JSON.stringify(db,null,2), name='AcquistoCasa_backup_'+localNow().replace(/[:T]/g,'-')+'.json';
  if(globalThis.Capacitor?.isNativePlatform?.()){
+ if(mode==='save'){
+ const plugin=Capacitor.registerPlugin('BackupSaver');
+ const saved=await plugin.save({name,data});
+ if(!saved.cancelled)alert('Backup salvato: '+name);
+ return;
+ }
  const {Filesystem,Share}=Capacitor.Plugins;
  if(!Filesystem||!Share)throw Error('Moduli Android non disponibili');
  const result=await Filesystem.writeFile({path:name,data,directory:'CACHE',encoding:'utf8'});
- await Share.share({title:'Backup Acquisto Casa',files:[result.uri],dialogTitle:'Salva o condividi il backup JSON'});
+ await Share.share({title:'Backup Acquisto Casa',files:[result.uri],dialogTitle:'Condividi il backup JSON'});
  }else{
  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
  }
