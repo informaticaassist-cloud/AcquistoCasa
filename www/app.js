@@ -75,7 +75,8 @@ async function backup(mode='save',format='json'){
  const data=zip?await makeZip(db):JSON.stringify(db,null,2), name='AcquistoCasa_backup_'+localNow().replace(/[:T]/g,'-')+'.'+format;
  if(globalThis.Capacitor?.isNativePlatform?.()){
  if(mode==='save'){
- const plugin=Capacitor.registerPlugin('BackupSaver');
+ const plugin=Capacitor.Plugins?.BackupSaver;
+ if(typeof plugin?.save!=='function')throw Error('Modulo nativo BackupSaver non disponibile');
  const saved=await plugin.save({name,data,binary:zip});
  if(!saved.cancelled)alert('Backup salvato: '+name);
  return;
