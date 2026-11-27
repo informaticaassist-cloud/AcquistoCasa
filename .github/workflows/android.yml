@@ -31,7 +31,7 @@ jobs:
           npm run build
           if [ ! -d android ]; then node node_modules/@capacitor/cli/bin/capacitor add android; fi
           node node_modules/@capacitor/cli/bin/capacitor sync android
-          sed -i -E 's/versionCode [0-9]+/versionCode 7/; s/versionName "[^"]+"/versionName "1.4.2"/' android/app/build.gradle
+          sed -i -E 's/versionCode [0-9]+/versionCode 8/; s/versionName "[^"]+"/versionName "1.4.3"/' android/app/build.gradle
           cp native/BackupSaver.java android/app/src/main/java/it/acquistocasa/app/BackupSaver.java
           cp native/MainActivity.java android/app/src/main/java/it/acquistocasa/app/MainActivity.java
           cd android
@@ -39,16 +39,16 @@ jobs:
           ./gradlew assembleDebug
       - name: Verify APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk AcquistoCasa_v1.4.2.apk
-          test -s AcquistoCasa_v1.4.2.apk
-          unzip -t AcquistoCasa_v1.4.2.apk
-          unzip -l AcquistoCasa_v1.4.2.apk | grep resources.arsc
-          unzip -l AcquistoCasa_v1.4.2.apk | grep assets/public/app.js
-          unzip -l AcquistoCasa_v1.4.2.apk | grep assets/public/jszip.min.js
+          cp android/app/build/outputs/apk/debug/app-debug.apk AcquistoCasa_v1.4.3.apk
+          test -s AcquistoCasa_v1.4.3.apk
+          unzip -t AcquistoCasa_v1.4.3.apk
+          unzip -l AcquistoCasa_v1.4.3.apk | grep resources.arsc
+          unzip -l AcquistoCasa_v1.4.3.apk | grep assets/public/app.js
+          unzip -l AcquistoCasa_v1.4.3.apk | grep assets/public/jszip.min.js
           TOOL=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$TOOL" verify --verbose AcquistoCasa_v1.4.2.apk
+          "$TOOL" verify --verbose AcquistoCasa_v1.4.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: AcquistoCasa_v1.4.2
-          path: AcquistoCasa_v1.4.2.apk
+          name: AcquistoCasa_v1.4.3
+          path: AcquistoCasa_v1.4.3.apk
           retention-days: 30
