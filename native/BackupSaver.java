@@ -21,7 +21,7 @@ public class BackupSaver extends Plugin {
   if(name==null || data==null){call.reject("Backup non valido");return;}
   Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
   intent.addCategory(Intent.CATEGORY_OPENABLE);
-  intent.setType("application/json");
+  intent.setType(Boolean.TRUE.equals(call.getBoolean("binary"))?"application/zip":"application/json");
   intent.putExtra(Intent.EXTRA_TITLE,name);
   try {startActivityForResult(call,intent,"saveResult");}
   catch(Exception e){call.reject("Impossibile aprire il selettore",e);}
@@ -35,7 +35,7 @@ public class BackupSaver extends Plugin {
   if(uri==null){call.reject("Destinazione non disponibile");return;}
   try(OutputStream out=getContext().getContentResolver().openOutputStream(uri,"wt")){
    if(out==null)throw new java.io.IOException("File non accessibile");
-   out.write(call.getString("data").getBytes(StandardCharsets.UTF_8));
+   out.write(Boolean.TRUE.equals(call.getBoolean("binary"))?android.util.Base64.decode(call.getString("data"),android.util.Base64.DEFAULT):call.getString("data").getBytes(StandardCharsets.UTF_8));
    out.flush();
   }catch(Exception e){call.reject("Salvataggio non riuscito",e);return;}
   JSObject response=new JSObject();response.put("cancelled",false);response.put("uri",uri.toString());call.resolve(response);
